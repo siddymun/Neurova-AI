@@ -515,18 +515,63 @@ st.markdown("### 💬 Conversation")
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
+        st.markdown("""
+<style>
+div[data-testid="stAudioInput"] {
+    margin: 0 !important;
+    padding: 0 !important;
+}
 
-# Message bar and microphone button
-chat_col, mic_col = st.columns([10, 1])
+div[data-testid="stAudioInput"] 
+[data-testid="stAudioInputWidget"] {
+    min-height: 60px !important;
+    padding: 0 !important;
+    border: none !important;
+    background: transparent !important;
+}
 
-with chat_col:
-    user_input = st.chat_input("Message Neurova AI...")
+div[data-testid="stAudioInput"] button {
+    height: 60px !important;
+    width: 100% !important;
+    border-radius: 12px !important;
+    background-color: #272530 !important;
+    border: none !important;
+}
 
-with mic_col:
-    audio_value = st.audio_input(
-        "Record voice",
-        label_visibility="collapsed"
+div[data-testid="stChatInput"] {
+    margin: 0 !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
+# Integrated chat and voice input
+with st.container():
+    chat_value = st.chat_input(
+        "Message Neurova AI...",
+        accept_audio=True,
+        audio_sample_rate=16000,
+        key="neurova_chat"
     )
+
+user_input = None
+
+if chat_value is not None:
+    user_input = chat_value.text
+
+    if chat_value.audio is not None:
+        with st.spinner("Recognizing your voice..."):
+            recognized_text = recognize_audio(
+                chat_value.audio
+            )
+
+        if recognized_text.startswith((
+            "I couldn't understand",
+            "Speech recognition service",
+            "Audio error"
+        )):
+            st.warning(recognized_text)
+        else:
+            user_input = recognized_text
 
 
 # Process typed messages
@@ -620,48 +665,6 @@ if user_input:
     )
 
     st.rerun()
-
-
-# Audio recording feedback
-# Audio recording feedback
-if audio_value is not None:
-    if st.button("Send voice message"):
-        with st.spinner("Recognizing your voice..."):
-            recognized_text = recognize_audio(audio_value)
-
-        if recognized_text.startswith(
-            ("I couldn't understand",
-             "Speech recognition service",
-             "Audio error")
-        ):
-            st.warning(recognized_text)
-
-        else:
-            st.success(f"Recognized: {recognized_text}")
-
-            st.session_state.messages.append({
-                "role": "user",
-                "content": recognized_text
-            })
-
-            if model_choice == "Qwen Chat":
-                with st.spinner("Neurova is thinking..."):
-                    reply = ask_qwen(
-                        recognized_text,
-                        st.session_state.messages
-                    )
-
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": reply
-                })
-
-                st.rerun()
-            else:
-                st.info(
-                    "Voice recognized! Select Qwen Chat "
-                    "for a conversational response."
-                )
 
 # Footer
 st.markdown("---")
